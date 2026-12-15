@@ -61,56 +61,75 @@ fn publish_test_bridge(palette: &CommandPaletteState) {
     }
 }
 
+/// The web backend cannot read system fonts, and text layout panics without any.
+#[cfg(target_family = "wasm")]
+fn load_fonts(cx: &App) {
+    cx.text_system()
+        .add_fonts(vec![
+            include_bytes!("fonts/IBMPlexSans-Regular.ttf")
+                .as_slice()
+                .into(),
+            include_bytes!("fonts/IBMPlexSans-SemiBold.ttf")
+                .as_slice()
+                .into(),
+        ])
+        .expect("the bundled fonts load");
+}
+
 fn launch(cx: &mut App) {
+    #[cfg(target_family = "wasm")]
+    load_fonts(cx);
     set_command_palette_theme(cx, CommandPaletteTheme::default());
     gpui_command_palette::init(cx);
     let bounds = Bounds::centered(None, gpui::size(px(900.), px(600.)), cx);
-    let demo_window = cx
-        .open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            |window, cx| {
-                let palette = cx.new(|cx| CommandPaletteState::new(CommandRegistry::new(), cx));
-                gpui_command_palette::install_palette(&palette, window, cx);
-                let registrations = palette.read(cx).registry().register_many([
-                    Command::new("file.open", "Open File", || record_execution("file.open"))
-                        .description("Open a file from disk")
-                        .group("File")
-                        .shortcut(vec![Modifier::Main], "o"),
-                    Command::submenu("theme", "Change Theme", || {
-                        vec![
-                            Command::new("theme.dark", "Dark", || record_execution("theme.dark")),
-                            Command::new("theme.light", "Light", || {
-                                record_execution("theme.light")
-                            }),
-                        ]
-                    })
-                    .searchable_children(),
-                ]);
-                for registration in registrations {
-                    registration.forget()
+    let window = cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..Default::default()
+        },
+        |window, cx| {
+            let palette = cx.new(|cx| CommandPaletteState::new(CommandRegistry::new(), cx));
+            gpui_command_palette::install_palette(&palette, window, cx);
+            let registrations = palette.read(cx).registry().register_many([
+                Command::new("file.open", "Open File", || record_execution("file.open"))
+                    .description("Open a file from disk")
+                    .group("File")
+                    .shortcut(vec![Modifier::Main], "o"),
+                Command::submenu("theme", "Change Theme", || {
+                    vec![
+                        Command::new("theme.dark", "Dark", || record_execution("theme.dark")),
+                        Command::new("theme.light", "Light", || record_execution("theme.light")),
+                    ]
+                })
+                .searchable_children(),
+            ]);
+            for registration in registrations {
+                registration.forget()
+            }
+            let demo = cx.new(|cx| {
+                cx.observe(&palette, |_, _, cx| cx.notify()).detach();
+                Demo {
+                    palette,
+                    focus: cx.focus_handle(),
                 }
-                let demo = cx.new(|cx| {
-                    cx.observe(&palette, |_, _, cx| cx.notify()).detach();
-                    Demo {
-                        palette,
-                        focus: cx.focus_handle(),
-                    }
-                });
-                let focus = demo.read(cx).focus.clone();
-                focus.focus(window, cx);
-                demo
-            },
-        )
-        .unwrap();
-    demo_window
-        .update(cx, |_, window, _| window.activate_window())
-        .unwrap();
-    cx.activate(true);
-    #[cfg(target_family = "wasm")]
-    cx.refresh_windows();
+            });
+            let focus = demo.read(cx).focus.clone();
+            focus.focus(window, cx);
+            demo
+        },
+    );
+    cx.spawn(async move |cx| {
+        let demo_window = window.await.expect("the demo window opens");
+        cx.update(|cx| {
+            demo_window
+                .update(cx, |_, window, _| window.activate_window())
+                .unwrap();
+            cx.activate(true);
+            #[cfg(target_family = "wasm")]
+            cx.refresh_windows();
+        });
+    })
+    .detach();
 }
 struct Demo {
     palette: gpui::Entity<CommandPaletteState>,

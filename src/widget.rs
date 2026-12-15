@@ -683,12 +683,6 @@ struct PaletteInputPrepaint {
     cursor: Option<PaintQuad>,
     selection: Option<PaintQuad>,
 }
-impl<M: Clone + 'static> IntoElement for PaletteInputElement<M> {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
-    }
-}
 impl<M: Clone + 'static> Element for PaletteInputElement<M> {
     type RequestLayoutState = ();
     type PrepaintState = PaletteInputPrepaint;

@@ -1,6 +1,6 @@
 [package]
 name = "gpui-command-palette"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.95"
 description = "Native and WebAssembly command palette for Zed GPUI"
@@ -13,14 +13,14 @@ categories = ["gui"]
 tasks = ["build", "publish"]
 
 [dependencies]
-gpui = { package = "gpui-unofficial", version = "=1.16.1" }
-gpui_platform = { package = "gpui-platform-gpui-unofficial", version = "=1.16.1", features = ["wayland", "x11"] }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 web-sys = { version = "0.3", features = ["Navigator", "Window"] }
 
 [dev-dependencies]
-gpui = { package = "gpui-unofficial", version = "=1.16.1", features = ["test-support"] }
+gpui = { version = "=0.3.0", features = ["test-support"] }
 
 [[example]]
 name = "demo"
